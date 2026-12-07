@@ -293,7 +293,7 @@ Requires [MicroG RE](#microg-re)
 </details>
 
 <details>
-  <summary><a name="facebook"></a><strong>Facebook</strong> · 3 providers</summary>
+  <summary><a name="facebook"></a><strong>Facebook</strong> · 2 providers</summary>
 
 Original app: [Facebook:](https://play.google.com/store/apps/details?id=com.facebook.katana)
 
@@ -308,9 +308,6 @@ Original app: [Facebook:](https://play.google.com/store/apps/details?id=com.face
 - **[Beta](https://github.com/Reseam/patches/releases)** — [Arm64-v8a &amp; Android 11+](../../releases/download/all/facebook-arm64-v8a-beta-reseam.apk) [![Add to Obtainium](https://img.shields.io/badge/Add_to-Obtainium-2D7D46)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%220f6486381574%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FFiorenMas%2FRevanced-And-Revanced-Extended-Non-Root%22%2C%22author%22%3A%22FiorenMas%22%2C%22name%22%3A%22facebook-beta-reseam%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5E%28%3F%3Afacebook%5C%5C%5C%5C-arm64%5C%5C%5C%5C-v8a%5C%5C%5C%5C-beta%5C%5C%5C%5C-reseam%5C%5C%5C%5C.apk%29%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22facebook-beta-reseam%5C%22%7D%22%2C%22overrideSource%22%3A%22GitHub%22%2C%22allowIdChange%22%3Atrue%7D)
 
 </details>
-
-<details>
-  <summary><strong>gnadgnaoh</strong></summary>
 
 <details>
   <summary><strong>Hushfacebook</strong></summary>
@@ -332,8 +329,6 @@ This app might crash 2-3 times on the first startup. Don't worry - just try open
 And if you can't install Messenger back again because they check the sign, the app should need Messenger [from here](#messenger) too (expand Messenger and choose gnadgnaoh).
 
 - [Arm64-v8a & Android 11+](../../releases/download/all/facebook-arm64-v8a-gnadgnaoh.apk) [![Add to Obtainium](https://img.shields.io/badge/Add_to-Obtainium-2D7D46)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%2209ffc29e3a1f%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FFiorenMas%2FRevanced-And-Revanced-Extended-Non-Root%22%2C%22author%22%3A%22FiorenMas%22%2C%22name%22%3A%22facebook-gnadgnaoh%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5E%28%3F%3Afacebook%5C%5C%5C%5C-arm64%5C%5C%5C%5C-v8a%5C%5C%5C%5C-gnadgnaoh%5C%5C%5C%5C.apk%29%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22facebook-gnadgnaoh%5C%22%7D%22%2C%22overrideSource%22%3A%22GitHub%22%2C%22allowIdChange%22%3Atrue%7D)
-
-</details>
 
 **[DeRevanced:](https://github.com/RookieEnough/De-ReVanced)**
 
