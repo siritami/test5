@@ -1255,7 +1255,7 @@ lspatch() {
 			red_log "[-] Module not found: $2"
 			return 1
 		fi
-		java -jar lspatch-*-release.jar ./download/$1.apk -k ./src/keystore/lspatch-signing.p12 "morphe" "fiorenmas" "morphe" $4 -m "$module" -o ./release/
+		java -jar lspatch-*-release.jar ./download/$1.apk $4 -m "$module" -o ./release/
 		mv ./release/$1-*-lspatched.apk ./release/$1-$3.apk
 		unset version
 		unset lock_version
@@ -1279,7 +1279,7 @@ npatch() {
 			red_log "[-] Module not found: $2"
 			return 1
 		fi
-		java -jar jar*.jar ./download/$1.apk -k ./src/keystore/fiorenmas.ks "fiorenmas" "morphe" "fiorenmas" $4 -m "$module" -o ./release/
+		java -jar jar*.jar ./download/$1.apk $4 -m "$module" -o ./release/
 		mv ./release/$1-*-npatched.apk ./release/$1-$3.apk
 		unset version
 		unset lock_version
