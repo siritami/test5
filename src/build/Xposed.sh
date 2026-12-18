@@ -33,6 +33,7 @@ patch_dl(){
 	LSPatch_dl
 	patch_dl
 	# Patch Instagram:
+	version="459.0.0.47.68"
 	get_apk "com.instagram.android" "instagram-arm64-v8a" "bundle" "arm64-v8a" "120-640dpi"  "Android 9.0+"
 	lspatch "instagram-arm64-v8a" "xessex*.apk" "gnadgnaoh" "--injectdex --sigbypasslv 3"
 	# Patch Thread:
