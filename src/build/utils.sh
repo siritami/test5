@@ -320,11 +320,7 @@ list_versions_morphe() {
 	  /^Index:/ { if (printing) exit; found = 0 }
 	  /Package name: / { if (printing && $3 != pkg) exit; if ($3 == pkg) found = 1 }
 	  /Compatible versions:/ { if (found) printing = 1; next }
-	  printing && $1 ~ /^[0-9]+(\.|:?$)/ {
-	    v = $1; sub(/:$/, "", v)
-	    if ($2 == "build" && $3 ~ /^[0-9]+:?$/) { b = $3; sub(/:$/, "", b); v = v " build " b }
-	    print v
-	  }
+	  printing && $1 ~ /^[0-9]+\./ { sub(/:$/, "", $1); print $1 }
 	' <<< "$patch_list"
 }
 
@@ -333,9 +329,7 @@ detect_version_morphe() {
 	  local morphe_jar="morphe-desktop-"
 
 	  if [[ $(ls "${morphe_jar}"*.jar 2>/dev/null) =~ ${morphe_jar}([0-9]+) ]]; then
-	    local versions
-	    versions=$(list_versions_morphe "$1") || return 1
-	    version=$(printf '%s\n' "$versions" | sort -V | tail -n1)
+	    version=$(list_versions_morphe "$1" | sort -V | tail -n1)
 	  else
 	    yellow_log "[!] ${morphe_jar}*.jar not found, cannot detect version from *.mpp"
 	  fi
@@ -380,7 +374,7 @@ detect_version() {
 	if [ -z "$patch_type" ]; then
 		yellow_log "[!] No .mpp or .reseam patch file found, skipping version detection [$1]"
 	elif [ -n "$version" ] || [ "$lock_version" == "1" ]; then
-		green_log "[+] Using selected version: $version [$1]"
+		green_log "[+] Using pinned version: $version [$1]"
 	else
 		case "$patch_type" in
 			morphe) detect_version_morphe "$1" ;;
@@ -485,23 +479,21 @@ verify_stock_apk() {
 }
 
 # Optional seventh argument: apkmirror (default), apkpure or apkpure-first.
-# Optional eighth argument (APKMirror only): pipe-separated numeric version codes.
 # APKPure modes verify a standalone APK against the selected version and architecture.
 get_apk() {
 	local pkg_name=$1 apk_name=$2
 	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
 	local source_mode=${7:-apkmirror} allow_near_version=${near_version:-0}
-	local version_codes=${8:-}
 	unset near_version
 
-	detect_version "$pkg_name" || return 1
+	detect_version "$pkg_name"
 	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
 	unset prefer_version
 	export version
 
 	# Preserve the normal APKMirror selection and extraction behavior.
 	if [[ "$source_mode" == "apkmirror" ]]; then
-		_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" "$allow_near_version" "$version_codes"
+		_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" "$allow_near_version"
 		return $?
 	fi
 
@@ -538,29 +530,10 @@ get_apk() {
 	return 1
 }
 
-# Substitute a release version without dropping integer or build-labelled versions.
-_apkmirror_version_href() {
-	local href=${1%/} selected=$2 slug_ver target_ver slug
-	slug=${href##*/}
-	if [[ "$selected" =~ ^[0-9]+$ ]]; then
-		slug_ver=$(grep -oP '[0-9]+(?=-release/)' <<< "$slug/" | tail -1)
-		target_ver=$selected
-	elif [[ "$selected" == *" build "* ]]; then
-		slug_ver=$(grep -oP '[0-9]+(-[0-9]+)+-build-[0-9]+' <<< "$slug/" | tail -1)
-		target_ver=$(tr '. ' '-' <<< "$selected")
-	else
-		slug_ver=$(grep -oP '\d+(-\d+)+' <<< "$slug/" | tail -1)
-		target_ver=$(tr '.' '-' <<< "$selected" | grep -oP '\d+(-\d+)+')
-	fi
-	[[ -n "$slug_ver" && -n "$target_ver" ]] || return 1
-	# Replace only in the release slug, never in the publisher or app path.
-	printf '%s/%s%s%s/\n' "${href%/*}" "${slug%"$slug_ver"*}" "$target_ver" "${slug##*"$slug_ver"}"
-}
-
 _get_apkmirror() {
 	local pkg_name=$1 apk_name=$2
 	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
-	local allow_near_version=${7:-0} version_codes=${8:-}
+	local allow_near_version=${7:-0}
 	local base_url="https://www.apkmirror.com"
 	local html=""
 
@@ -570,10 +543,7 @@ _get_apkmirror() {
 	list_url=$(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].list_url // empty' "$apps_json")
 	while IFS= read -r example_url; do
 		[[ -n "$example_url" ]] && example_urls+=("$example_url")
-	done < <(jq -r --arg pkg "$pkg_name" '
-		.apkmirror[$pkg] // {} | to_entries[]
-		| select(.key | test("^example_url[0-9]*$")) | .value
-	' "$apps_json")
+	done < <(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg] | .example_url, .example_url2 // empty' "$apps_json")
 
 	if [[ -z "$list_url" ]]; then
 		red_log "[-] Package $pkg_name not found in apps.json"
@@ -595,19 +565,17 @@ _get_apkmirror() {
 	if [[ $(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].strip_version_suffix // false' "$apps_json") == "true" ]]; then
 		lookup_version="${version%%-*}"
 	fi
-	local variant_version=""
-	# Some release pages group several full APK version names under one title.
-	if [[ $(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].grouped_version // false' "$apps_json") == "true" &&
-		"$lookup_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-		variant_version="$lookup_version"
-		lookup_version="${lookup_version%.*}"
-	fi
 	local version_href=""
 
 	if [[ ${#example_urls[@]} -gt 0 && -n "$version" ]]; then
-		local example_url
+		local example_url slug_ver target_ver
 		for example_url in "${example_urls[@]}"; do
-			version_href=$(_apkmirror_version_href "${example_url#$base_url}" "$lookup_version") || continue
+			version_href="${example_url#$base_url}"
+			slug_ver=$(echo "$version_href" | grep -oP '\d+(-\d+)+' | tail -1)
+			target_ver=$(echo "$lookup_version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
+			if [[ -n "$slug_ver" ]]; then
+				version_href="${version_href/$slug_ver/$target_ver}"
+			fi
 
 			echo "$base_url$version_href"
 			if _cf_get "$base_url$version_href" && [[ "$html" != *"Page Not Found"* && "$html" != *"404 Whoops"* ]]; then
@@ -621,7 +589,7 @@ _get_apkmirror() {
 		_cf_get "$list_url" || return 1
 
 		version_href=$(echo "$html" | $pup 'h5.appRowTitle a.fontBlack json{}' | \
-			jq -r 'first(.[] | select(.text | test("(?i)beta|alpha") | not) | .href) // empty')
+			jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | .href' | head -1)
 		[[ -z "$version_href" ]] && \
 			version_href=$(echo "$html" | $pup 'h5.appRowTitle a.fontBlack attr{href}' | head -1)
 
@@ -631,17 +599,21 @@ _get_apkmirror() {
 		fi
 
 		if [[ -n "$version" ]]; then
-			version_href=$(_apkmirror_version_href "$version_href" "$lookup_version") || version_href=""
+			local slug_ver
+			slug_ver=$(echo "$version_href" | grep -oP '\d+(-\d+)+' | tail -1)
+			local target_ver
+			target_ver=$(echo "$lookup_version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
+			if [[ -n "$slug_ver" ]]; then
+				version_href="${version_href/$slug_ver/$target_ver}"
+			fi
 		fi
 
-		if [[ -n "$version_href" ]]; then
-			echo "$base_url$version_href"
-			# A missing guessed URL can be returned as an HTTP error instead of a 404 page.
-			_cf_get "$base_url$version_href" || version_href=""
-		fi
+		echo "$base_url$version_href"
+
+		_cf_get "$base_url$version_href" || return 1
 	fi
 
-	if [[ -z "$version_href" || "$html" == *"Page Not Found"* || "$html" == *"404 Whoops"* ]]; then
+	if [[ "$html" == *"Page Not Found"* ]] || [[ "$html" == *"404 Whoops"* ]]; then
 		yellow_log "[!] Version page not found, searching uploads pages..."
 		local target_ver_dot="$lookup_version"
 		local near_version_href="" near_version_value=""
@@ -655,11 +627,7 @@ _get_apkmirror() {
 			_cf_get "$page_url" || return 1
 			if [[ -n "$target_ver_dot" ]]; then
 				version_href=$(echo "$html" | $pup 'h5.appRowTitle a.fontBlack json{}' | \
-					jq -r --arg v "$target_ver_dot" '
-						first(.[] | select(.text | split($v) as $parts |
-							any(range(0; ($parts | length) - 1); . as $i |
-								($parts[$i] | test("[0-9.]$") | not) and
-								($parts[$i + 1] | test("^[0-9.]") | not))) | .href) // empty')
+					jq -r --arg v "$target_ver_dot" '.[] | select(.text | contains($v)) | .href' | head -1)
 				if [[ -z "$version_href" && "$allow_near_version" == "1" ]]; then
 					local release_text release_href release_version
 					while IFS=$'\t' read -r release_text release_href; do
@@ -676,7 +644,7 @@ _get_apkmirror() {
 				fi
 			else
 				version_href=$(echo "$html" | $pup 'h5.appRowTitle a.fontBlack json{}' | \
-					jq -r 'first(.[] | select(.text | test("(?i)beta|alpha") | not) | .href) // empty')
+					jq -r '.[] | select(.text | test("(?i)beta|alpha") | not) | .href' | head -1)
 			fi
 			[[ -n "$version_href" ]] && break
 		done
@@ -687,7 +655,7 @@ _get_apkmirror() {
 			yellow_log "[!] Exact version $target_ver_dot unavailable; using nearest lower version $version"
 		fi
 		if [[ -z "$version_href" ]]; then
-			red_log "[-] Could not find APKMirror release for $pkg_name (selected version: ${version:-latest})"
+			red_log "[-] Could not find version on APKMirror"
 			return 1
 		fi
 		echo "$base_url$version_href"
@@ -714,13 +682,8 @@ _get_apkmirror() {
 	for try_type in "${type_attempts[@]}"; do
 		local filtered_rows
 		filtered_rows=$(echo "$rows" | grep -iP "apkm-badge[^>]*>\s*$try_type\s*<")
-		[[ -n "$variant_version" ]] && filtered_rows=$(grep -F -- "-${variant_version//./-}-" <<< "$filtered_rows")
 		[[ -n "$arch" ]] && filtered_rows=$(echo "$filtered_rows" | grep -i "$arch")
 		[[ -n "$minver" ]] && filtered_rows=$(echo "$filtered_rows" | grep -i "$minver")
-		# Match a complete version code in the variant row, not a partial number.
-		if [[ -n "$version_codes" ]]; then
-			filtered_rows=$(grep -E "(^|[^0-9])($version_codes)([^0-9]|$)" <<< "$filtered_rows")
-		fi
 
 		if [[ -n "$dpi" ]]; then
 			local dpi_filtered
@@ -745,7 +708,7 @@ _get_apkmirror() {
 	if [[ -z "$variant_href" ]]; then
 		local direct_apk_href
 		direct_apk_href=$(echo "$html" | $pup 'a.downloadButton attr{href}' | grep 'forcebaseapk' | head -1)
-		if [[ -n "$direct_apk_href" && -z "$arch" && -z "$dpi" && -z "$minver" && -z "$variant_version" && -z "$version_codes" ]]; then
+		if [[ -n "$direct_apk_href" && -z "$arch" && -z "$dpi" && -z "$minver" ]]; then
 			matched_type="APK"
 			variant_page_loaded=true
 			[[ "$type_badge" != "APK" ]] && yellow_log "[!] Type fallback: $type_badge -> APK"
@@ -1265,86 +1228,10 @@ morphe_auto_exclude() {
 	printf '%s' "$_MORPHE_AUTO_ARGS"
 }
 
-# Capture Morphe output for validation even outside Actions.
-# Report only disabled patches actually logged by the filtering phase.
-morphe_patch_summary() {
-	local out="$1" log="$1.log"
-	local -a statuses
-	shift
-
-	# Keep the CLI output visible and capture stderr as well as stdout.
-	if "$@" 2>&1 | tee "$log"; then
-		statuses=("${PIPESTATUS[@]}")
-	else
-		statuses=("${PIPESTATUS[@]}")
-	fi
-
-	if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && ! awk -v apk="${out##*/}" '
-		function html(s) {
-			gsub(/&/, "\\&amp;", s)
-			gsub(/</, "\\&lt;", s)
-			gsub(/>/, "\\&gt;", s)
-			return s
-		}
-		function flush(complete,    i) {
-			if (app == "") return
-			printf "\n### Disabled patches: %s (%d)\n\n", html(apk), count
-			printf "Package/version: <code>%s</code>\n\n", html(app)
-			if (count) {
-				print "<ul>"
-				for (i = 1; i <= count; i++) print "<li>" html(patches[i]) "</li>"
-				print "</ul>\n"
-			} else if (complete) {
-				print "No disabled patches reported.\n"
-			}
-			if (!complete) print "Filtering did not reach the applying phase; this list may be incomplete.\n"
-			app = ""
-			count = 0
-		}
-		/^INFO: Filtering patches for / {
-			flush(0)
-			app = substr($0, length("INFO: Filtering patches for ") + 1)
-			sub(/\.\.\.[[:space:]]*$/, "", app)
-			seen = 1
-			next
-		}
-		app != "" && /^INFO: Skipping disabled: / {
-			patches[++count] = substr($0, length("INFO: Skipping disabled: ") + 1)
-			next
-		}
-		app != "" && /^INFO: Applying [0-9]+ patch(es)?\.\.\./ { flush(1) }
-		END {
-			flush(0)
-			if (!seen) printf "\n### Disabled patches: %s\n\nNo Morphe filtering output was captured.\n\n", html(apk)
-		}
-	' "$log" >> "$GITHUB_STEP_SUMMARY"; then
-		yellow_log "[!] Cannot write disabled patch summary for $out"
-	fi
-	# A successful CLI exit and a signed APK do not prove any patch ran.
-	if (( statuses[0] != 0 )); then
-		return "${statuses[0]}"
-	fi
-	if (( statuses[1] != 0 )); then
-		red_log "[-] Cannot capture Morphe patch output for ${out##*/}"
-		return 1
-	fi
-	if grep -Eq '^INFO: Applying 0+ patch(es)?\.\.\.[[:space:]]*$' "$log"; then
-		red_log "[-] Morphe selected zero patches for ${out##*/}; check APK compatibility and patch selection"
-		return 1
-	fi
-	if ! grep -Eq '^INFO: Applying [1-9][0-9]* patch(es)?\.\.\.[[:space:]]*$' "$log" ||
-		! grep -Eq '^INFO: Applied: [^[:space:]]' "$log"; then
-		red_log "[-] No successful Morphe patch application confirmed for ${out##*/}"
-		return 1
-	fi
-	return 0
-}
-
-# Keep unverified APKs outside release/, including architecture variants.
-morphe_patch() (
+morphe_patch() {
 	local app="$1" options_key="$2" mode="$3" abi="$4"
 	local mpp_args="" mpp_file out="./release/$app$patch_suffix-$options_key.apk"
-	local split_args="" continue_flag=" --continue-on-error" auto_args="" stage staged_out
+	local split_args="" continue_flag=" --continue-on-error" auto_args=""
 	local bundles=()
 	[[ "${MORPHE_STRICT:-0}" == "1" ]] && continue_flag=""
 
@@ -1370,16 +1257,9 @@ morphe_patch() (
 		auto_args=$(morphe_auto_exclude "$keepPrefix" "${bundles[@]}") || return 1
 	fi
 
-	stage=$(mktemp -d ./download/morphe-patch.XXXXXX) || return 1
-	trap 'rm -rf "$stage"' EXIT
-	staged_out="$stage/${out##*/}"
-	morphe_patch_summary "$staged_out" eval java -jar morphe-desktop-*.jar patch$mpp_args$excludePatches$includePatches$exclusivePatches$auto_args --options-file ./src/options/$options_key.json$split_args --keystore=./src/keystore/morphe.keystore --force$continue_flag --out="$staged_out" ./download/$app.apk || return $?
-	if [[ ! -s "$staged_out" ]]; then
-		red_log "[-] Morphe did not produce ${out##*/}"
-		return 1
-	fi
-	mv -- "$staged_out" "$out"
-)
+	eval java -jar morphe-desktop-*.jar patch$mpp_args$excludePatches$includePatches$exclusivePatches$auto_args --options-file ./src/options/$options_key.json$split_args --keystore=./src/keystore/morphe.keystore --force$continue_flag --out="$out" ./download/$app.apk
+	return $?
+}
 
 patch_with_mode() {
 	local mode=$3

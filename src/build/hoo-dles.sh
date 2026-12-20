@@ -10,11 +10,12 @@ hoo-dles_dl(){
 	# Patch Amazon Prime Video:
 	# Arm64-v8a
 	get_patches_key "prime-video-hoo-dles"
-	get_apk "com.amazon.avod.thirdpartyclient" "prime-video-arm64-v8a" "apk" "arm64-v8a" "nodpi" "Android 9.0+" || exit 1
+	version="3.0.447"
+	get_apk "com.amazon.avod.thirdpartyclient" "prime-video-arm64-v8a" "apk" "arm64-v8a" "nodpi" "Android 9.0+"
 	patch "prime-video-arm64-v8a" "hoo-dles"
 	# Patch Adguard
 	get_patches_key "adguard-hoo-dles"
-	get_apk "com.adguard.android" "adguard" "apk"
+	get_apk "com.adguard.android" "adguard" "apk" || exit 1
 	patch "adguard" "hoo-dles"
 }
 2() {
@@ -33,10 +34,8 @@ hoo-dles_dl(){
 	hoo-dles_dl
 	# Patch Smart Launcher
 	get_patches_key "smart-launcher-hoo-dles"
-	detect_version "ginlemon.flowerfree" || exit 1
-	[[ -n "$version" ]] || { red_log "[-] No compatible Smart Launcher version in patch bundle"; exit 1; }
-	get_apk "ginlemon.flowerfree" "smart-launcher" "apk" || exit 1
-	verify_stock_apk ./download/smart-launcher.apk ginlemon.flowerfree "$version" || exit 1
+	version="6.6.build.008"
+	get_apk "ginlemon.flowerfree" "smart-launcher" "apk"
 	patch "smart-launcher" "hoo-dles"
 	# Patch SoundCloud
 	get_patches_key "soundcloud-hoo-dles"

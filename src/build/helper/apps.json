@@ -27,8 +27,7 @@
 		},
 		"com.amazon.avod.thirdpartyclient": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=amazon-prime-video",
-			"example_url": "https://www.apkmirror.com/apk/amazon-mobile-llc/amazon-prime-video/amazon-prime-video-3-0-447-release/",
-			"grouped_version": true
+			"example_url": "https://www.apkmirror.com/apk/amazon-mobile-llc/amazon-prime-video/amazon-prime-video-3-0-447-release/"
 		},
 		"com.amazon.mShop.android.shopping": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=amazon-shopping",
@@ -37,6 +36,10 @@
 		"com.brave.browser": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=brave-browser",
 			"example_url": "https://www.apkmirror.com/apk/brave-software/brave-browser/brave-private-web-browser-vpn-1-92-140-release/"
+		},
+		"com.bilibili.app.in": {
+			"list_url": "https://www.apkmirror.com/uploads/?appcategory=bilibili",
+			"example_url": "https://www.apkmirror.com/apk/bilibili/bilibili/bilibili-3-20-2-release/"
 		},
 		"com.discord": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=discord-chat-for-gamers",
@@ -152,6 +155,10 @@
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=nova-launcher",
 			"example_url": "https://www.apkmirror.com/apk/instabridge-sweden-ab/nova-launcher/nova-launcher-home-screen-90200-9-0-2-release/"
 		},
+		"com.ticktick.task": {
+			"list_url": "https://www.apkmirror.com/uploads/?appcategory=ticktick-to-do-list-with-reminder-day-planner",
+			"example_url": "https://www.apkmirror.com/apk/ticktick-limited/ticktick-to-do-list-with-reminder-day-planner/ticktickto-do-list-calendar-8-2-0-0-release/"
+		},
 		"com.truecaller": {
 			"list_url": "https://www.apkmirror.com/uploads/?appcategory=truecaller-caller-id-block",
 			"example_url": "https://www.apkmirror.com/apk/true-software-scandinavia-ab/truecaller-caller-id-block/truecaller-trusted-caller-id-26-17-6-release/",
@@ -253,9 +260,6 @@
 		}
 	},
 	"apkpure": {
-		"com.tuya.smartlife": {
-			"download_url": "https://apkpure.net/smart-life-smart-living/com.tuya.smartlife/download/"
-		},
 		"com.medium.reader": {
 			"download_url": "https://apkpure.net/medium/com.medium.reader/download/"
 		},
