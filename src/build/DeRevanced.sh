@@ -30,7 +30,7 @@ derevanced_dl(){
 	derevanced_dl
 	# Patch Pixiv:
 	get_patches_key "pixiv-derevanced"
-	get_apk "jp.pxv.android" "pixiv" "apk" || exit 1
+	get_apk "jp.pxv.android" "pixiv" "apk"
 	patch "pixiv" "derevanced"
 	# Patch Twitch:
 	get_patches_key "twitch-derevanced"
@@ -67,7 +67,7 @@ derevanced_dl(){
 	derevanced_dl
 	# Patch RAR:
 	get_patches_key "rar-derevanced"
-	get_apk "com.rarlab.rar" "rar" "bundle" || exit 1
+	get_apk "com.rarlab.rar" "rar" "bundle"
 	patch "rar" "derevanced"
 	# Patch Google News Arm64-v8a
 	#get_patches_key "GoogleNews-derevanced"
@@ -91,7 +91,7 @@ derevanced_dl(){
 	derevanced_dl
 	# Patch Proton mail
 	get_patches_key "protonmail-derevanced"
-	get_apk "ch.protonmail.android" "protonmail" "apk" || exit 1
+	get_apk "ch.protonmail.android" "protonmail" "apk"
 	patch "protonmail" "derevanced"
 	# Patch Threads
 	get_patches_key "Threads-derevanced"
@@ -102,7 +102,7 @@ derevanced_dl(){
 	derevanced_dl
 	# Patch Viber
 	get_patches_key "Viber-derevanced"
-	get_apk "com.viber.voip" "viber" "apk" || exit 1
+	get_apk "com.viber.voip" "viber" "apk"
 	patch "viber" "derevanced"
 }
 9() {

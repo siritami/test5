@@ -1,5 +1,5 @@
 #!/bin/bash
-# BiliRoamingM build for chinese only
+# HushFacebook build
 source ./src/build/utils.sh
 #################################################
 # Download requirements

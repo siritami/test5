@@ -61,13 +61,6 @@
                  "tiktok-asia-beta-derevanced.apk"]}
   },
   {
-    "choice": "6zev tvQuickActions Pro", "label": "6zev Stable",
-    "script": "6zev.sh",
-    "targets": {"": "tvQuickActions Pro"},
-    "check": {"repo": "6zev/morphe-patches", "mode": "patch-stable",
-      "assets": ["tvquickactions-pro-6zev.apk"]}
-  },
-  {
     "choice": "Loki", "label": "Loki Stable",
     "script": "loki.sh",
     "batch": "stable",
@@ -390,22 +383,6 @@
     "choice": "Dropped Patches - indrastorms", "label": "Dropped Patches (indrastorms)",
     "script": "Dropped-Patches-Revanced.sh",
     "targets": {"": "Tasker + Nova Launcher + FX File Explorer"}
-  },
-  {
-    "choice": "BadFella", "label": "BadFella Stable",
-    "script": "badfella.sh",
-    "batch": "stable",
-    "targets": {"": "TickTick"},
-    "check": {"repo": "XBadFellaX/BadFella-Patches", "mode": "patch-stable",
-      "assets": ["ticktick-arm64-v8a-badfella.apk"]}
-  },
-  {
-    "choice": "BadFella Beta", "label": "BadFella Beta",
-    "script": "badfella-beta.sh",
-    "batch": "beta",
-    "targets": {"": "TickTick"},
-    "check": {"repo": "XBadFellaX/BadFella-Patches", "mode": "patch-beta",
-      "assets": ["ticktick-arm64-v8a-beta-badfella.apk"]}
   },
   {
     "choice": "rushiforai Flightradar24", "label": "rushiforai Stable",
