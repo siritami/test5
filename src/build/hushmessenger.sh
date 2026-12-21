@@ -3,5 +3,12 @@
 source ./src/build/utils.sh
 morphe_requirements "SysAdminDoc/HushMessenger"
 get_patches_key "messenger-hushmessenger"
-get_apk "com.facebook.orca" "messenger-arm64-v8a" "apk" "arm64-v8a" "360-480dpi" || exit 1
-MORPHE_STRICT=1 patch "messenger-arm64-v8a" "hushmessenger"
+readme=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/SysAdminDoc/HushMessenger/contents/README.md?ref=$patch_release_tag") || exit 1
+codes=$(awk -F '|' '/^[[:space:]]*\|[[:space:]]*Version codes, arm64-v8a[[:space:]]*\|/ {print $3}' <<< "$readme" |
+    grep -oE '`[0-9]+`' | tr -d '`' | paste -sd '|')
+if [[ ! "$codes" =~ ^[0-9]+(\|[0-9]+)*$ ]]; then
+    red_log "[-] No documented arm64 Messenger build codes for $patch_release_tag"
+    exit 1
+fi
+get_apk "com.facebook.orca" "messenger-arm64-v8a" "apk" "arm64-v8a" "" "" "apkmirror" "$codes" || exit 1MORPHE_STRICT=1 patch "messenger-arm64-v8a" "hushmessenger"
