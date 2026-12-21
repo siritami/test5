@@ -1170,7 +1170,6 @@ reseam_patch() {
 	local bundles=() bundle bundle_args="" args trust_args="" trust abi_args="" out rc
 
 	[ -f "./reseam-linux-x64" ] || { red_log "[-] Reseam CLI not found: ./reseam-linux-x64"; exit 1; }
-	[ -f "./src/keystore/reseam.p12" ] || { red_log "[-] Reseam keystore not found: ./src/keystore/reseam.p12"; exit 1; }
 	chmod +x ./reseam-linux-x64 2> /dev/null
 
 	if [ "$mode" = "multi" ]; then
