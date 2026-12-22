@@ -30,6 +30,18 @@ def _is_challenging(page):
     return False
 
 
+def _turnstile_frame(page):
+    for frame in page.frames:
+        try:
+            url = frame.url or ""
+            if "challenges.cloudflare.com" in url or "turnstile" in url:
+                if frame.locator("input[type='checkbox'], label[for^='cf-chl-widget'], input[name='cf-turnstile-response']").count() > 0:
+                    return frame
+        except Exception:
+            continue
+    return None
+
+
 def _click_verify(page):
     try:
         page.keyboard.press("Tab")
@@ -49,15 +61,31 @@ def _click_verify(page):
                     button.first.click(force=True)
         except Exception:
             pass
-    for frame in page.frames:
+    frame = _turnstile_frame(page)
+    if frame is None:
+        return
+    for selector in ("label[for^='cf-chl-widget']", "input[type='checkbox']"):
         try:
-            if "challenges.cloudflare.com" not in (frame.url or ""):
+            element = frame.locator(selector)
+            if element.count() == 0:
                 continue
-            checkbox = frame.locator("input[type='checkbox'], label[for^='cf-chl-widget']")
-            if checkbox.count() > 0:
-                checkbox.first.click(force=True)
+            box = element.first.bounding_box()
+            iframe_box = None
+            try:
+                iframe_el = frame.frame_element()
+                iframe_box = iframe_el.bounding_box()
+            except Exception:
+                pass
+            if box and iframe_box:
+                x = iframe_box["x"] + box["x"] + box["width"] / 2
+                y = iframe_box["y"] + box["y"] + box["height"] / 2
+                page.mouse.move(x, y)
+                page.mouse.click(x, y)
+            else:
+                element.first.click(force=True)
+            return
         except Exception:
-            pass
+            continue
 
 
 def _debug_challenge(page, label):
@@ -90,14 +118,17 @@ def _solve_challenge(page):
     _debug_challenge(page, "start")
     for attempt in range(CHALLENGE_ATTEMPTS):
         deadline = time.time() + CHALLENGE_WAIT_SECONDS
-        try:
-            _click_verify(page)
-        except Exception:
-            pass
+        clicked = False
         while time.time() < deadline:
             if not _is_challenging(page):
                 _debug_challenge(page, f"solved@attempt{attempt + 1}")
                 return True
+            if not clicked and _turnstile_frame(page) is not None:
+                try:
+                    _click_verify(page)
+                    clicked = True
+                except Exception:
+                    pass
             time.sleep(2)
         _debug_challenge(page, f"still-challenging@attempt{attempt + 1}")
         if attempt + 1 < CHALLENGE_ATTEMPTS:
