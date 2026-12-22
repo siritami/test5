@@ -24,8 +24,15 @@ def main() -> int:
             context = browser.new_context(**options)
             page = context.new_page()
             response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
-            if response is not None and response.status >= 400:
-                time.sleep(5)
+            title = ""
+            for attempt in range(6):
+                try:
+                    title = page.title()
+                except Exception:
+                    title = ""
+                if response is not None and response.status < 400 and "just a moment" not in title.lower():
+                    break
+                time.sleep(6)
                 try:
                     response2 = page.reload(wait_until="domcontentloaded", timeout=120000)
                     if response2 is not None:
