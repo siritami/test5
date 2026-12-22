@@ -23,6 +23,11 @@ def main() -> int:
             context = browser.new_context(**options)
             page = context.new_page()
             response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
+            if response is not None and response.status >= 400:
+                page.wait_for_timeout(5000)
+                response2 = page.reload(wait_until="domcontentloaded", timeout=120000)
+                if response2 is not None:
+                    response = response2
             cookies = context.cookies(url)
             cookie_header = "; ".join(
                 f"{cookie.get('name')}={cookie.get('value')}"
@@ -30,11 +35,14 @@ def main() -> int:
                 if cookie.get("name")
             )
             user_agent = page.evaluate("navigator.userAgent")
+            status = response.status if response is not None else 0
+            title = page.title()
             print(json.dumps({
                 "html": page.content(),
                 "cookies": cookie_header,
                 "user_agent": user_agent,
-                "status": response.status if response is not None else 0,
+                "status": status,
+                "title": title,
             }, ensure_ascii=False))
             return 0
         finally:

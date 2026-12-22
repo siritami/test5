@@ -508,7 +508,8 @@ _invpw_get() {
 	rm -f "$invpw_err"
 	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
 	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
-		yellow_log "[!] invisible-playwright HTTP $status for $url"
+		rendered_title=$(echo "$result" | jq -r '.title // empty' 2>/dev/null)
+		yellow_log "[!] invisible-playwright HTTP $status${rendered_title:+ (title: $rendered_title)} for $url"
 		return 1
 	fi
 	rendered_html=$(echo "$result" | jq -r '.html // empty' 2>/dev/null)
