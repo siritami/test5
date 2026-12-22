@@ -394,6 +394,39 @@ _detect_socks5_proxy() {
 	echo "socks5://host.docker.internal:9099"
 }
 
+_detect_socks5_host_proxy() {
+	timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2> /dev/null || return 1
+	echo "socks5h://127.0.0.1:9099"
+}
+
+_direct_get() {
+	local url=$1
+	local proxy_args=() proxy
+	if proxy=$(_detect_socks5_host_proxy); then
+		proxy_args=(--proxy "$proxy")
+	fi
+	local response_file http_code
+	response_file=$(mktemp)
+	http_code=$(curl -s -o "$response_file" -w '%{http_code}' \
+		-A "$user_agent" \
+		--compressed \
+		"${proxy_args[@]}" \
+		--max-time 60 \
+		"$url")
+	if [[ "$http_code" == "200" ]]; then
+		local body
+		body=$(cat "$response_file")
+		rm -f "$response_file"
+		if [[ -n "$body" && "$body" != *"Just a moment"* && "$body" != *"cf-browser-verification"* && "$body" != *"challenge-platform"* ]]; then
+			html="$body"
+			return 0
+		fi
+		return 1
+	fi
+	rm -f "$response_file"
+	return 1
+}
+
 _fs_get() {
 	local url=$1
 	local max_retries=3
@@ -471,6 +504,9 @@ _cfb_get() {
 _FFS_FAILED=0
 
 _cf_get() {
+	if _direct_get "$@"; then
+		return 0
+	fi
 	if [[ "$_FFS_FAILED" -eq 0 ]]; then
 		_fs_get "$@" && return 0
 		yellow_log "[!] FlareSolverr failed, falling back to CFB"
