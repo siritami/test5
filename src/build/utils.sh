@@ -499,7 +499,7 @@ _invpw_get() {
 	proxy=""
 	local result status rendered_html rendered_cookies rendered_ua invpw_err
 	invpw_err=$(mktemp)
-	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" 2>"$invpw_err") || {
+	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" "${FS_COOKIES:-}" 2>"$invpw_err") || {
 		yellow_log "[!] invisible-playwright render error:"
 		sed 's/^/    /' "$invpw_err" >&2 || true
 		rm -f "$invpw_err"

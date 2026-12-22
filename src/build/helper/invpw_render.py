@@ -154,6 +154,30 @@ def main() -> int:
             if proxy:
                 options["proxy"] = {"server": proxy}
             context = browser.new_context(**options)
+            cookie_in = sys.argv[4] if len(sys.argv) > 4 else ""
+            if cookie_in:
+                try:
+                    parsed = []
+                    host = ""
+                    from urllib.parse import urlsplit
+                    host = urlsplit(url).hostname or ""
+                    for pair in cookie_in.split(";"):
+                        if "=" not in pair:
+                            continue
+                        name, value = pair.split("=", 1)
+                        name = name.strip()
+                        if not name:
+                            continue
+                        parsed.append({
+                            "name": name,
+                            "value": value.strip(),
+                            "domain": host,
+                            "path": "/",
+                        })
+                    if parsed:
+                        context.add_cookies(parsed)
+                except Exception:
+                    pass
             page = context.new_page()
             response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
             if _is_challenging(page):
