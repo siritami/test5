@@ -54,8 +54,11 @@ runs:
         curl -LsSf https://astral.sh/uv/install.sh | sh
         export PATH="$HOME/.local/bin:$PATH"
         uv venv --quiet --python 3 /tmp/invpw-venv || python3 -m venv /tmp/invpw-venv
-        uv pip install --python /tmp/invpw-venv/bin/python --quiet "invisible-playwright[remote]" "playwright==1.61.0"
         PY=/tmp/invpw-venv/bin/python
+        uv pip install --python "$PY" --quiet "invisible-playwright[remote]"
+        PW_PIN="$("$PY" -c "from invisible_core.seal import active_seal; s=active_seal(); print(s.playwright_max or s.playwright_min or '')" 2>/dev/null)"
+        [ -n "$PW_PIN" ] && uv pip install --python "$PY" --quiet "playwright==$PW_PIN" || uv pip install --python "$PY" --quiet playwright
+        echo "[+] playwright client pinned to ${PW_PIN:-latest}"
         "$PY" -m invisible_playwright fetch >/tmp/invpw-engine-path.txt
         echo "[+] invisible-playwright engine: $(tail -n1 /tmp/invpw-engine-path.txt)"
         proxy=""
