@@ -389,15 +389,24 @@ detect_version() {
 	fi
 }
 
+_detect_socks5_proxy() {
+	timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2> /dev/null || return 1
+	echo "socks5://host.docker.internal:9099"
+}
+
 _fs_get() {
 	local url=$1
 	local max_retries=3
 	local attempt
+	local proxy
+	proxy=$(_detect_socks5_proxy) || proxy=""
+	local proxy_json=""
+	[[ -n "$proxy" ]] && proxy_json=",\"proxy\":{\"url\":\"$proxy\"}"
 	for attempt in $(seq 1 $max_retries); do
 		local response
 		response=$(curl -s -X POST 'http://localhost:8191/v1' \
 			-H 'Content-Type: application/json' \
-			-d "{\"cmd\":\"request.get\",\"url\":\"$url\",\"maxTimeout\":15000}")
+			-d "{\"cmd\":\"request.get\",\"url\":\"$url\",\"maxTimeout\":15000$proxy_json}")
 		local status
 		status=$(echo "$response" | jq -r '.status // empty')
 		if [[ "$status" == "ok" ]]; then
@@ -420,6 +429,10 @@ _cfb_get() {
 	local url=$1
 	local max_retries=3
 	local attempt
+	local proxy
+	proxy=$(_detect_socks5_proxy) || proxy=""
+	local proxy_args=()
+	[[ -n "$proxy" ]] && proxy_args=(--data-urlencode "proxy=$proxy")
 
 	for attempt in $(seq 1 $max_retries); do
 		local response_file
@@ -429,6 +442,7 @@ _cfb_get() {
 		http_code=$(curl -s -o "$response_file" -w '%{http_code}' \
 			-D /tmp/cfb_response_headers.txt \
 			-G --data-urlencode "url=$url" \
+			"${proxy_args[@]}" \
 			--max-time 120 \
 			"http://localhost:8000/html")
 		if [[ "$http_code" == "200" ]]; then
@@ -438,6 +452,7 @@ _cfb_get() {
 				cfb_ua=$(grep -i '^x-cf-bypasser-user-agent:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
 				[[ -n "$cfb_ua" ]] && user_agent="$cfb_ua"
 				cfb_cookies=$(curl -s --max-time 120 -G --data-urlencode "url=$url" \
+					"${proxy_args[@]}" \
 					"http://localhost:8000/cookies" | jq -r '[.cookies | to_entries[] | .key + "=" + .value] | join("; ")' 2>/dev/null)
 				if [[ -n "$cfb_cookies" && "$cfb_cookies" != "null" ]]; then
 					export FS_COOKIES

@@ -220,6 +220,7 @@ def build_acquire_request(package_name, version_code, offer_type):
 
 FLARESOLVERR_URL = "http://localhost:8191/v1"
 SOCKS5_PROXY = "socks5://127.0.0.1:9099"
+SOCKS5_PROXY_CONTAINER = "socks5://host.docker.internal:9099"
 
 
 def _detect_socks5():
@@ -346,9 +347,12 @@ class GooglePlaySession:
     def _fs_get_cookies(self):
         for url in [self.dispenser_url, "https://auroraoss.com/"]:
             try:
+                payload = {"cmd": "request.get", "url": url, "maxTimeout": 60000, "returnOnlyCookies": True}
+                if self.socks5_proxy:
+                    payload["proxy"] = {"url": SOCKS5_PROXY_CONTAINER}
                 resp = requests.post(
                     self.flaresolverr_url,
-                    json={"cmd": "request.get", "url": url, "maxTimeout": 60000, "returnOnlyCookies": True},
+                    json=payload,
                     timeout=90,
                 )
                 resp.raise_for_status()

@@ -34,13 +34,22 @@ runs:
         sudo mv usque/usque /usr/local/bin/usque
         rm -rf usque usque.zip
         usque register --accept-tos
-        usque socks -b 127.0.0.1 -p 9099 &
-        sleep 5
-        curl -x socks5://127.0.0.1:9099 -s -o /dev/null -w "%{http_code}" https://www.google.com && echo "[+] usque SOCKS5 proxy is ready" || echo "[-] usque proxy failed"
+        nohup usque socks -b 0.0.0.0 -p 9099 > /tmp/usque-socks.log 2>&1 &
+        for i in $(seq 1 15); do
+          if curl -x socks5://127.0.0.1:9099 -s -o /dev/null https://www.google.com; then
+            echo "[+] usque SOCKS5 proxy is ready"
+            break
+          fi
+          sleep 2
+        done
+        curl -x socks5://127.0.0.1:9099 -s -o /dev/null https://www.google.com || {
+          echo "[-] usque proxy failed"
+          cat /tmp/usque-socks.log || true
+        }
     - name: Start FlareSolverr
       shell: bash
       run: |
-        docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+        docker run -d --name flaresolverr --add-host=host.docker.internal:host-gateway -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
         echo "[*] Waiting for FlareSolverr to start..."
         for i in $(seq 1 30); do
           if curl -s http://localhost:8191/ > /dev/null 2>&1; then
@@ -52,7 +61,7 @@ runs:
     - name: Start CloudflareBypassForScraping
       shell: bash
       run: |
-        docker run -d --name cloudflarebypass -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
+        docker run -d --name cloudflarebypass --add-host=host.docker.internal:host-gateway -p 8000:8000 ghcr.io/sarperavci/cloudflarebypassforscraping:latest
         echo "[*] Waiting for CloudflareBypassForScraping to start..."
         for i in $(seq 1 60); do
           if curl -sf http://localhost:8000/browsers > /dev/null 2>&1; then
