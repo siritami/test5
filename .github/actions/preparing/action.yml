@@ -54,7 +54,7 @@ runs:
         curl -LsSf https://astral.sh/uv/install.sh | sh
         export PATH="$HOME/.local/bin:$PATH"
         uv venv --quiet --python 3 /tmp/invpw-venv || python3 -m venv /tmp/invpw-venv
-        uv pip install --python /tmp/invpw-venv/bin/python --quiet "invisible-playwright[remote]" playwright
+        uv pip install --python /tmp/invpw-venv/bin/python --quiet "invisible-playwright[remote]" "playwright==1.61.0"
         PY=/tmp/invpw-venv/bin/python
         "$PY" -m invisible_playwright fetch >/tmp/invpw-engine-path.txt
         echo "[+] invisible-playwright engine: $(tail -n1 /tmp/invpw-engine-path.txt)"
