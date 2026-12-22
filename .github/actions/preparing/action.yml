@@ -46,28 +46,6 @@ runs:
           echo "[-] usque proxy failed"
           cat /tmp/usque-socks.log || true
         }
-    - name: Start Camofox
-      shell: bash
-      run: |
-        proxy_env=()
-        if timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2>/dev/null; then
-          proxy_env=(-e PROXY_PROTOCOL=socks5 -e PROXY_HOST=host.docker.internal -e PROXY_PORT=9099)
-        fi
-        docker run -d --name camofox --add-host=host.docker.internal:host-gateway \
-          "${proxy_env[@]}" -p 9377:9377 ghcr.io/jo-inc/camofox-browser:latest
-        echo "[*] Waiting for Camofox to start..."
-        for i in $(seq 1 60); do
-          if curl -sf http://localhost:9377/health > /dev/null 2>&1; then
-            echo "[+] Camofox is ready."
-            break
-          fi
-          sleep 2
-        done
-        curl -sf http://localhost:9377/health > /dev/null || {
-          echo "[-] Camofox failed to start"
-          docker logs camofox || true
-          exit 1
-        }
     - name: Start FlareSolverr
       shell: bash
       run: |
