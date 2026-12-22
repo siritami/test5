@@ -32,12 +32,15 @@ def main() -> int:
                         response = response2
                 except Exception:
                     pass
-            cookies = context.cookies(url)
-            cookie_header = "; ".join(
-                f"{cookie.get('name')}={cookie.get('value')}"
-                for cookie in cookies
-                if cookie.get("name")
-            )
+            try:
+                cookies = context.cookies(url)
+                cookie_header = "; ".join(
+                    f"{cookie.get('name')}={cookie.get('value')}"
+                    for cookie in cookies
+                    if cookie.get("name")
+                )
+            except Exception:
+                cookie_header = ""
             user_agent = page.evaluate("navigator.userAgent")
             status = response.status if response is not None else 0
             title = page.title()
@@ -51,9 +54,15 @@ def main() -> int:
             return 0
         finally:
             if page is not None:
-                page.close()
+                try:
+                    page.close()
+                except Exception:
+                    pass
             if context is not None:
-                context.close()
+                try:
+                    context.close()
+                except Exception:
+                    pass
 
 
 if __name__ == "__main__":
