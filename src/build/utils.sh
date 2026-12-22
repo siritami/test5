@@ -489,6 +489,8 @@ _invpw_get() {
 	local python_bin
 	python_bin=$(command -v python || command -v python3 || true)
 	[[ -n "$python_bin" ]] || return 1
+	local invpw_python="/tmp/invpw-venv/bin/python"
+	[[ -x "$invpw_python" ]] && python_bin="$invpw_python"
 	local proxy
 	proxy=$(_detect_socks5_proxy) || proxy=""
 	local result status rendered_html rendered_cookies rendered_ua

@@ -53,13 +53,10 @@ runs:
         sudo apt-get install -y -qq xvfb libgtk-3-0t64 libasound2t64 || sudo apt-get install -y -qq xvfb libgtk-3-0 libasound2
         curl -LsSf https://astral.sh/uv/install.sh | sh
         export PATH="$HOME/.local/bin:$PATH"
-        uv pip install --system --quiet "invisible-playwright[remote]" playwright || uv tool install --quiet --force --with playwright "invisible-playwright[remote]" || true
-        if command -v python >/dev/null 2>&1; then PY=python; elif command -v python3 >/dev/null 2>&1; then PY=python3; else PY=uv; fi
-        if [ "$PY" = "uv" ]; then
-          uv run --with playwright --with "invisible-playwright[remote]" invisible-playwright fetch >/tmp/invpw-engine-path.txt
-        else
-          "$PY" -m invisible_playwright fetch >/tmp/invpw-engine-path.txt
-        fi
+        uv venv --quiet --python /tmp/invpw-venv
+        uv pip install --python /tmp/invpw-venv/bin/python --quiet "invisible-playwright[remote]" playwright
+        PY=/tmp/invpw-venv/bin/python
+        "$PY" -m invisible_playwright fetch >/tmp/invpw-engine-path.txt
         echo "[+] invisible-playwright engine: $(tail -n1 /tmp/invpw-engine-path.txt)"
         proxy=""
         timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2>/dev/null && proxy="socks5://127.0.0.1:9099" || true
@@ -79,11 +76,7 @@ runs:
             while True:
                 time.sleep(3600)
         PY
-        if [ "$PY" = "uv" ]; then
-          nohup env INVPW_PROXY="$proxy" uv run --with playwright --with "invisible-playwright[remote]" python /tmp/invpw_server.py >/tmp/invpw-server.log 2>&1 &
-        else
-          nohup env INVPW_PROXY="$proxy" "$PY" /tmp/invpw_server.py >/tmp/invpw-server.log 2>&1 &
-        fi
+        nohup env INVPW_PROXY="$proxy" "$PY" /tmp/invpw_server.py >/tmp/invpw-server.log 2>&1 &
         echo "[*] Waiting for invisible-playwright..."
         for i in $(seq 1 60); do
           if [ -s /tmp/invpw-ws-endpoint.txt ] && grep -q '^ws://' /tmp/invpw-ws-endpoint.txt; then
