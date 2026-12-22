@@ -60,7 +60,34 @@ def _click_verify(page):
             pass
 
 
+def _debug_challenge(page, label):
+    try:
+        frames = []
+        for frame in page.frames:
+            try:
+                frames.append({
+                    "url": frame.url[:160],
+                    "has_turnstile_input": frame.locator("input[name='cf-turnstile-response']").count(),
+                    "has_checkbox": frame.locator("input[type='checkbox']").count(),
+                    "has_verify_btn": frame.locator(f"xpath={VERIFY_BUTTON_XPATH}").count(),
+                })
+            except Exception as exc:
+                frames.append({"url": frame.url[:160], "error": str(exc)})
+        try:
+            title = page.title()
+        except Exception:
+            title = ""
+        print(
+            json.dumps({"debug": label, "title": title, "frames": frames}),
+            file=sys.stderr,
+            flush=True,
+        )
+    except Exception:
+        pass
+
+
 def _solve_challenge(page):
+    _debug_challenge(page, "start")
     for attempt in range(CHALLENGE_ATTEMPTS):
         deadline = time.time() + CHALLENGE_WAIT_SECONDS
         try:
@@ -69,8 +96,10 @@ def _solve_challenge(page):
             pass
         while time.time() < deadline:
             if not _is_challenging(page):
+                _debug_challenge(page, f"solved@attempt{attempt + 1}")
                 return True
             time.sleep(2)
+        _debug_challenge(page, f"still-challenging@attempt{attempt + 1}")
         if attempt + 1 < CHALLENGE_ATTEMPTS:
             try:
                 page.reload(wait_until="domcontentloaded", timeout=120000)
