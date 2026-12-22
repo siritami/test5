@@ -468,15 +468,44 @@ _cfb_get() {
 	return 1
 }
 
-_FFS_FAILED=0
-
 _cf_get() {
-	if [[ "$_FFS_FAILED" -eq 0 ]]; then
-		_fs_get "$@" && return 0
-		yellow_log "[!] FlareSolverr failed, falling back to CFB"
-		_FFS_FAILED=1
+	if _invpw_get "$@"; then
+		return 0
 	fi
+	yellow_log "[!] invisible-playwright failed, falling back to FlareSolverr"
+	_fs_get "$@" && return 0
+	yellow_log "[!] FlareSolverr failed, falling back to CFB"
 	_cfb_get "$@"
+}
+
+# optional invisible-playwright render request, used as the primary Cloudflare bypass
+_invpw_get() {
+	local url=$1
+	local endpoint="${INVPW_WS:-}"
+	[[ -n "$endpoint" ]] || endpoint="$(cat /tmp/invpw-ws-endpoint.txt 2>/dev/null || true)"
+	[[ -n "$endpoint" ]] || return 1
+	local helper="./src/build/helper/invpw_render.py"
+	[[ -f "$helper" ]] || return 1
+	local python_bin
+	python_bin=$(command -v python || command -v python3 || true)
+	[[ -n "$python_bin" ]] || return 1
+	local proxy
+	proxy=$(_detect_socks5_proxy) || proxy=""
+	local result status rendered_html rendered_cookies rendered_ua
+	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" 2>/dev/null) || return 1
+	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
+	[[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]] && return 1
+	rendered_html=$(echo "$result" | jq -r '.html // empty' 2>/dev/null)
+	[[ -n "$rendered_html" ]] || return 1
+	html="$rendered_html"
+	rendered_cookies=$(echo "$result" | jq -r '.cookies // empty' 2>/dev/null)
+	if [[ -n "$rendered_cookies" ]]; then
+		export FS_COOKIES
+		FS_COOKIES="$rendered_cookies"
+	fi
+	rendered_ua=$(echo "$result" | jq -r '.user_agent // empty' 2>/dev/null)
+	[[ -n "$rendered_ua" ]] && user_agent="$rendered_ua"
+	return 0
 }
 
 _is_archive() {

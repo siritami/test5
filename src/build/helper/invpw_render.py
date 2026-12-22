@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Render one URL through the invisible-playwright WebSocket server."""
+import json
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+def main() -> int:
+    if len(sys.argv) < 3:
+        return 2
+    endpoint, url = sys.argv[1], sys.argv[2]
+    proxy = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
+
+    with sync_playwright() as playwright:
+        browser = playwright.firefox.connect(endpoint)
+        context = None
+        page = None
+        try:
+            options = {}
+            if proxy:
+                options["proxy"] = {"server": proxy}
+            context = browser.new_context(**options)
+            page = context.new_page()
+            response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
+            cookies = context.cookies(url)
+            cookie_header = "; ".join(
+                f"{cookie.get('name')}={cookie.get('value')}"
+                for cookie in cookies
+                if cookie.get("name")
+            )
+            user_agent = page.evaluate("navigator.userAgent")
+            print(json.dumps({
+                "html": page.content(),
+                "cookies": cookie_header,
+                "user_agent": user_agent,
+                "status": response.status if response is not None else 0,
+            }, ensure_ascii=False))
+            return 0
+        finally:
+            if page is not None:
+                page.close()
+            if context is not None:
+                context.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
