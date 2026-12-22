@@ -505,6 +505,9 @@ _invpw_get() {
 		rm -f "$invpw_err"
 		return 1
 	}
+	if [[ -s "$invpw_err" ]]; then
+		sed 's/^/    [invpw] /' "$invpw_err" >&2 || true
+	fi
 	rm -f "$invpw_err"
 	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
 	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
