@@ -59,7 +59,9 @@ runs:
         "$PY" -m invisible_playwright fetch >/tmp/invpw-engine-path.txt
         echo "[+] invisible-playwright engine: $(tail -n1 /tmp/invpw-engine-path.txt)"
         proxy=""
-        timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2>/dev/null && proxy="socks5://127.0.0.1:9099" || true
+        if timeout 2 bash -c 'echo > /dev/tcp/127.0.0.1/9099' 2>/dev/null; then
+          proxy="socks5://127.0.0.1:9099"
+        fi
         cat > /tmp/invpw_server.py <<'PY'
         import os
         import time

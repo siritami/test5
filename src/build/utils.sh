@@ -496,7 +496,7 @@ _invpw_get() {
 	[[ -x "$invpw_python" ]] && python_bin="$invpw_python"
 	[[ -x "$python_bin" ]] || { yellow_log "[!] invisible-playwright venv python missing: $python_bin"; return 1; }
 	local proxy
-	proxy=$(_detect_socks5_proxy) || proxy=""
+	proxy=""
 	local result status rendered_html rendered_cookies rendered_ua invpw_err
 	invpw_err=$(mktemp)
 	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" 2>"$invpw_err") || {
