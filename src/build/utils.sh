@@ -394,91 +394,11 @@ _detect_socks5_proxy() {
 	echo "socks5://host.docker.internal:9099"
 }
 
-_fs_get() {
-	local url=$1
-	local max_retries=3
-	local attempt
-	local proxy
-	proxy=$(_detect_socks5_proxy) || proxy=""
-	local proxy_json=""
-	[[ -n "$proxy" ]] && proxy_json=",\"proxy\":{\"url\":\"$proxy\"}"
-	for attempt in $(seq 1 $max_retries); do
-		local response
-		response=$(curl -s -X POST 'http://localhost:8191/v1' \
-			-H 'Content-Type: application/json' \
-			-d "{\"cmd\":\"request.get\",\"url\":\"$url\",\"maxTimeout\":15000$proxy_json}")
-		local status
-		status=$(echo "$response" | jq -r '.status // empty')
-		if [[ "$status" == "ok" ]]; then
-			html=$(echo "$response" | jq -r '.solution.response // empty')
-			export FS_COOKIES
-			FS_COOKIES=$(echo "$response" | jq -r '[.solution.cookies[] | .name + "=" + .value] | join("; ")')
-			local fs_ua
-			fs_ua=$(echo "$response" | jq -r '.solution.userAgent // empty')
-			[[ -n "$fs_ua" ]] && user_agent="$fs_ua"
-			return 0
-		fi
-		yellow_log "[!] FlareSolverr attempt $attempt/$max_retries failed: $url"
-		sleep 5
-	done
-	red_log "[-] FlareSolverr failed after $max_retries attempts: $url"
-	return 1
-}
-
-_cfb_get() {
-	local url=$1
-	local max_retries=3
-	local attempt
-	local proxy
-	proxy=$(_detect_socks5_proxy) || proxy=""
-	local proxy_args=()
-	[[ -n "$proxy" ]] && proxy_args=(--data-urlencode "proxy=$proxy")
-
-	for attempt in $(seq 1 $max_retries); do
-		local response_file
-		rm -f /tmp/cfb_response_headers.txt
-		response_file=$(mktemp)
-		local http_code
-		http_code=$(curl -s -o "$response_file" -w '%{http_code}' \
-			-D /tmp/cfb_response_headers.txt \
-			-G --data-urlencode "url=$url" \
-			"${proxy_args[@]}" \
-			--max-time 120 \
-			"http://localhost:8000/html")
-		if [[ "$http_code" == "200" ]]; then
-			html=$(cat "$response_file")
-			if [[ -n "$html" ]]; then
-				local cfb_ua cfb_cookies
-				cfb_ua=$(grep -i '^x-cf-bypasser-user-agent:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
-				[[ -n "$cfb_ua" ]] && user_agent="$cfb_ua"
-				cfb_cookies=$(curl -s --max-time 120 -G --data-urlencode "url=$url" \
-					"${proxy_args[@]}" \
-					"http://localhost:8000/cookies" | jq -r '[.cookies | to_entries[] | .key + "=" + .value] | join("; ")' 2>/dev/null)
-				if [[ -n "$cfb_cookies" && "$cfb_cookies" != "null" ]]; then
-					export FS_COOKIES
-					FS_COOKIES="$cfb_cookies"
-				fi
-				rm -f "$response_file" /tmp/cfb_response_headers.txt
-				return 0
-			fi
-		else
-			yellow_log "[!] CFB attempt $attempt/$max_retries: HTTP $http_code: $url"
-		fi
-	done
-	return 1
-}
-
 _cf_get() {
-	if _invpw_get "$@"; then
-		return 0
-	fi
-	yellow_log "[!] invisible-playwright failed, falling back to FlareSolverr"
-	_fs_get "$@" && return 0
-	yellow_log "[!] FlareSolverr failed, falling back to CFB"
-	_cfb_get "$@"
+	_invpw_get "$@"
 }
 
-# optional invisible-playwright render request, used as the primary Cloudflare bypass
+# invisible-playwright render request, used as the Cloudflare bypass
 _invpw_get() {
 	local url=$1
 	local endpoint="${INVPW_WS:-}"
@@ -500,14 +420,10 @@ _invpw_get() {
 	local result status rendered_html rendered_cookies rendered_ua invpw_err
 	invpw_err=$(mktemp)
 	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" "${FS_COOKIES:-}" 2>"$invpw_err") || {
-		yellow_log "[!] invisible-playwright render error:"
 		sed 's/^/    /' "$invpw_err" >&2 || true
 		rm -f "$invpw_err"
 		return 1
 	}
-	if [[ -s "$invpw_err" ]]; then
-		sed 's/^/    [invpw] /' "$invpw_err" >&2 || true
-	fi
 	rm -f "$invpw_err"
 	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
 	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
