@@ -394,6 +394,11 @@ _detect_socks5_proxy() {
 	echo "socks5://host.docker.internal:9099"
 }
 
+_cf_html_challenged() {
+	local h=$1
+	[[ "$h" == *"Just a moment"* || "$h" == *"cf-browser-verification"* || "$h" == *"challenge-platform"* || "$h" == *"Performing security verification"* || "$h" == *"cf-turnstile"* || "$h" == *"cf_chl_"* ]]
+}
+
 _camofox_get() {
 	local url=$1
 	local user_id="apkpure" session_key="apkpure"
@@ -404,16 +409,21 @@ _camofox_get() {
 	tab_id=$(echo "$tab_json" | jq -r '.tabId // empty' 2>/dev/null)
 	[[ -n "$tab_id" ]] || return 1
 
-	local result
-	result=$(curl -s --max-time 60 -X POST "http://localhost:9377/tabs/$tab_id/evaluate" \
-		-H 'Content-Type: application/json' \
-		-d "{\"userId\":\"$user_id\",\"expression\":\"JSON.stringify({html:document.documentElement.outerHTML,ua:navigator.userAgent,cookie:document.cookie})\"}")
+	local result fetched_html="" fetched_ua="" fetched_cookie="" attempt
+	for attempt in $(seq 1 15); do
+		result=$(curl -s --max-time 60 -X POST "http://localhost:9377/tabs/$tab_id/evaluate" \
+			-H 'Content-Type: application/json' \
+			-d "{\"userId\":\"$user_id\",\"expression\":\"JSON.stringify({html:document.documentElement.outerHTML,ua:navigator.userAgent,cookie:document.cookie})\"}")
+		fetched_html=$(echo "$result" | jq -r '.result | fromjson | .html // empty' 2>/dev/null)
+		fetched_ua=$(echo "$result" | jq -r '.result | fromjson | .ua // empty' 2>/dev/null)
+		fetched_cookie=$(echo "$result" | jq -r '.result | fromjson | .cookie // empty' 2>/dev/null)
+		if [[ -n "$fetched_html" ]] && ! _cf_html_challenged "$fetched_html"; then
+			break
+		fi
+		fetched_html=""
+		sleep 2
+	done
 	curl -s --max-time 10 -X DELETE "http://localhost:9377/tabs/$tab_id?userId=$user_id" > /dev/null
-
-	local fetched_html fetched_ua fetched_cookie
-	fetched_html=$(echo "$result" | jq -r '.result | fromjson | .html // empty' 2>/dev/null)
-	fetched_ua=$(echo "$result" | jq -r '.result | fromjson | .ua // empty' 2>/dev/null)
-	fetched_cookie=$(echo "$result" | jq -r '.result | fromjson | .cookie // empty' 2>/dev/null)
 	[[ -n "$fetched_html" ]] || return 1
 
 	html="$fetched_html"
@@ -505,6 +515,7 @@ _cf_get() {
 	if _camofox_get "$@"; then
 		return 0
 	fi
+	yellow_log "[!] Camofox failed or hit challenge, falling back to FlareSolverr"
 	if [[ "$_FFS_FAILED" -eq 0 ]]; then
 		_fs_get "$@" && return 0
 		yellow_log "[!] FlareSolverr failed, falling back to CFB"
