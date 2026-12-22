@@ -1,10 +1,75 @@
 #!/usr/bin/env python3
 """Render one URL through the invisible-playwright WebSocket server."""
 import json
+import random
 import sys
 import time
 
 from playwright.sync_api import sync_playwright
+
+CHALLENGE_TITLES = ("just a moment...", "ddos-guard")
+CHALLENGE_SELECTORS = (
+    "#cf-challenge-running", ".ray_id", ".attack-box", "#cf-please-wait",
+    "#challenge-spinner", "#trk_jschal_js", "#turnstile-wrapper", ".lds-ring",
+)
+VERIFY_BUTTON_XPATH = "//input[@type='button' and @value='Verify you are human']"
+CHALLENGE_WAIT_SECONDS = 30
+
+
+def _is_challenging(page):
+    try:
+        title = (page.title() or "").strip().lower()
+        if title in CHALLENGE_TITLES:
+            return True
+        for selector in CHALLENGE_SELECTORS:
+            if page.locator(selector).count() > 0:
+                return True
+    except Exception:
+        return True
+    return False
+
+
+def _click_verify(page):
+    try:
+        page.keyboard.press("Tab")
+        time.sleep(0.12 + random.uniform(0.02, 0.1))
+        page.keyboard.press("Space")
+    except Exception:
+        pass
+    for frame in page.frames:
+        try:
+            button = frame.locator(f"xpath={VERIFY_BUTTON_XPATH}")
+            if button.count() > 0:
+                box = button.first.bounding_box()
+                if box:
+                    page.mouse.move(box["x"] + 5, box["y"] + 7)
+                    page.mouse.click(box["x"] + 5, box["y"] + 7)
+                else:
+                    button.first.click(force=True)
+        except Exception:
+            pass
+    for frame in page.frames:
+        try:
+            if "challenges.cloudflare.com" not in (frame.url or ""):
+                continue
+            checkbox = frame.locator("input[type='checkbox'], label[for^='cf-chl-widget']")
+            if checkbox.count() > 0:
+                checkbox.first.click(force=True)
+        except Exception:
+            pass
+
+
+def _solve_challenge(page):
+    deadline = time.time() + CHALLENGE_WAIT_SECONDS
+    while time.time() < deadline:
+        if not _is_challenging(page):
+            return True
+        try:
+            _click_verify(page)
+        except Exception:
+            pass
+        time.sleep(2)
+    return not _is_challenging(page)
 
 
 def main() -> int:
@@ -24,19 +89,10 @@ def main() -> int:
             context = browser.new_context(**options)
             page = context.new_page()
             response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
-            title = ""
-            for attempt in range(6):
+            if _is_challenging(page):
+                _solve_challenge(page)
                 try:
-                    title = page.title()
-                except Exception:
-                    title = ""
-                if response is not None and response.status < 400 and "just a moment" not in title.lower():
-                    break
-                time.sleep(6)
-                try:
-                    response2 = page.reload(wait_until="domcontentloaded", timeout=120000)
-                    if response2 is not None:
-                        response = response2
+                    response = page.reload(wait_until="domcontentloaded", timeout=120000) or response
                 except Exception:
                     pass
             try:
