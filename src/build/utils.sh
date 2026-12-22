@@ -483,22 +483,39 @@ _invpw_get() {
 	local url=$1
 	local endpoint="${INVPW_WS:-}"
 	[[ -n "$endpoint" ]] || endpoint="$(cat /tmp/invpw-ws-endpoint.txt 2>/dev/null || true)"
-	[[ -n "$endpoint" ]] || return 1
+	if [[ -z "$endpoint" ]]; then
+		yellow_log "[!] invisible-playwright endpoint missing (/tmp/invpw-ws-endpoint.txt)"
+		return 1
+	fi
 	local helper="./src/build/helper/invpw_render.py"
-	[[ -f "$helper" ]] || return 1
+	[[ -f "$helper" ]] || { yellow_log "[!] invisible-playwright helper missing: $helper"; return 1; }
 	local python_bin
 	python_bin=$(command -v python || command -v python3 || true)
-	[[ -n "$python_bin" ]] || return 1
+	[[ -n "$python_bin" ]] || { yellow_log "[!] python not found for invisible-playwright helper"; return 1; }
 	local invpw_python="/tmp/invpw-venv/bin/python"
 	[[ -x "$invpw_python" ]] && python_bin="$invpw_python"
+	[[ -x "$python_bin" ]] || { yellow_log "[!] invisible-playwright venv python missing: $python_bin"; return 1; }
 	local proxy
 	proxy=$(_detect_socks5_proxy) || proxy=""
-	local result status rendered_html rendered_cookies rendered_ua
-	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" 2>/dev/null) || return 1
+	local result status rendered_html rendered_cookies rendered_ua invpw_err
+	invpw_err=$(mktemp)
+	result=$("$python_bin" "$helper" "$endpoint" "$url" "$proxy" 2>"$invpw_err") || {
+		yellow_log "[!] invisible-playwright render error:"
+		sed 's/^/    /' "$invpw_err" >&2 || true
+		rm -f "$invpw_err"
+		return 1
+	}
+	rm -f "$invpw_err"
 	status=$(echo "$result" | jq -r '.status // 0' 2>/dev/null)
-	[[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]] && return 1
+	if [[ "$status" =~ ^[0-9]+$ && "$status" -ge 400 ]]; then
+		yellow_log "[!] invisible-playwright HTTP $status for $url"
+		return 1
+	fi
 	rendered_html=$(echo "$result" | jq -r '.html // empty' 2>/dev/null)
-	[[ -n "$rendered_html" ]] || return 1
+	if [[ -z "$rendered_html" ]]; then
+		yellow_log "[!] invisible-playwright returned empty HTML for $url"
+		return 1
+	fi
 	html="$rendered_html"
 	rendered_cookies=$(echo "$result" | jq -r '.cookies // empty' 2>/dev/null)
 	if [[ -n "$rendered_cookies" ]]; then
