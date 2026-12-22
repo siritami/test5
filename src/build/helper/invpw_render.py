@@ -2,6 +2,7 @@
 """Render one URL through the invisible-playwright WebSocket server."""
 import json
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -24,10 +25,13 @@ def main() -> int:
             page = context.new_page()
             response = page.goto(url, wait_until="domcontentloaded", timeout=120000)
             if response is not None and response.status >= 400:
-                page.wait_for_timeout(5000)
-                response2 = page.reload(wait_until="domcontentloaded", timeout=120000)
-                if response2 is not None:
-                    response = response2
+                time.sleep(5)
+                try:
+                    response2 = page.reload(wait_until="domcontentloaded", timeout=120000)
+                    if response2 is not None:
+                        response = response2
+                except Exception:
+                    pass
             cookies = context.cookies(url)
             cookie_header = "; ".join(
                 f"{cookie.get('name')}={cookie.get('value')}"
