@@ -434,11 +434,15 @@ _cfb_get() {
 		if [[ "$http_code" == "200" ]]; then
 			html=$(cat "$response_file")
 			if [[ -n "$html" ]]; then
-				export FS_COOKIES
-				FS_COOKIES=$(grep -i '^x-cf-bypasser-cookies:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
-				local cfb_ua
+				local cfb_ua cfb_cookies
 				cfb_ua=$(grep -i '^x-cf-bypasser-user-agent:' /tmp/cfb_response_headers.txt 2>/dev/null | cut -d':' -f2- | xargs)
 				[[ -n "$cfb_ua" ]] && user_agent="$cfb_ua"
+				cfb_cookies=$(curl -s --max-time 120 -G --data-urlencode "url=$url" \
+					"http://localhost:8000/cookies" | jq -r '[.cookies | to_entries[] | .key + "=" + .value] | join("; ")' 2>/dev/null)
+				if [[ -n "$cfb_cookies" && "$cfb_cookies" != "null" ]]; then
+					export FS_COOKIES
+					FS_COOKIES="$cfb_cookies"
+				fi
 				rm -f "$response_file" /tmp/cfb_response_headers.txt
 				return 0
 			fi
