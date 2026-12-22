@@ -13,7 +13,8 @@ CHALLENGE_SELECTORS = (
     "#challenge-spinner", "#trk_jschal_js", "#turnstile-wrapper", ".lds-ring",
 )
 VERIFY_BUTTON_XPATH = "//input[@type='button' and @value='Verify you are human']"
-CHALLENGE_WAIT_SECONDS = 30
+CHALLENGE_ATTEMPTS = 3
+CHALLENGE_WAIT_SECONDS = 45
 
 
 def _is_challenging(page):
@@ -60,15 +61,21 @@ def _click_verify(page):
 
 
 def _solve_challenge(page):
-    deadline = time.time() + CHALLENGE_WAIT_SECONDS
-    while time.time() < deadline:
-        if not _is_challenging(page):
-            return True
+    for attempt in range(CHALLENGE_ATTEMPTS):
+        deadline = time.time() + CHALLENGE_WAIT_SECONDS
         try:
             _click_verify(page)
         except Exception:
             pass
-        time.sleep(2)
+        while time.time() < deadline:
+            if not _is_challenging(page):
+                return True
+            time.sleep(2)
+        if attempt + 1 < CHALLENGE_ATTEMPTS:
+            try:
+                page.reload(wait_until="domcontentloaded", timeout=120000)
+            except Exception:
+                pass
     return not _is_challenging(page)
 
 
